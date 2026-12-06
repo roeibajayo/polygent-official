@@ -26,7 +26,7 @@
     Any parameter left out is prompted for interactively, with a suggested default.
 
 .NOTES
-    Maintainers: paid/docs/install/SCRIPT.md in the Polygent repository describes publishing, the
+    Maintainers: team/docs/install/SCRIPT.md in the Polygent repository describes publishing, the
     product contracts this script depends on, and the design decisions behind it.
 
 .EXAMPLE
@@ -205,7 +205,7 @@ $manifestName = 'install-manifest.txt'
 # next to it. The state lives in updates\ because a custom service account may modify only versions\ and updates\.
 $launcherExe = 'Polygent.WorkerLauncher.exe'
 $launcherStateName = 'updates\state.json'
-# The release manifest public key: base64 P-256 SubjectPublicKeyInfo (paid/scripts/New-ReleaseSigningKey.ps1). Set it
+# The release manifest public key: base64 P-256 SubjectPublicKeyInfo (team/scripts/New-ReleaseSigningKey.ps1). Set it
 # before publishing a signed release; it must equal the POLYGENT_RELEASE_PUBLIC_KEY repository variable. It is
 # Polygent's own key, not the Authenticode certificate, so a certificate renewal never needs a new installer.
 $releasePublicKey = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESwEWL9dS3GyHXR0YfxCae0Uwm9R8t/+nQ8W/7io/30HT3x4K7Jjveq9oFS5BUky9TjzaUUqgXWvM7DDVDwnqJg=='
@@ -213,7 +213,7 @@ $releasePublicKey = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESwEWL9dS3GyHXR0YfxCae0U
 #region Helpers
 
 # Verifies an extracted package against its signed release-manifest.json before anything is stopped or replaced:
-# the same check each executable makes at startup (paid/src/release-integrity/ReleaseIntegrity.cs).
+# the same check each executable makes at startup (team/src/release-integrity/ReleaseIntegrity.cs).
 function Assert-ReleaseIntegrity([string] $Directory, [string] $Component, [string] $Version, [string] $PublicKey = $releasePublicKey) {
     $root = [IO.Path]::GetFullPath($Directory).TrimEnd('\', '/')
     $manifestPath = Join-Path $root 'release-manifest.json'
@@ -611,45 +611,6 @@ function Stop-ComponentService([string] $Name, [string] $InstallDir, [int] $Drai
     $deadline = (Get-Date).AddSeconds(60)
     while ((Get-ProcessesUnder $InstallDir).Count -gt 0 -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500
-    }
-}
-
-function Assert-HarnessRollbackReady($Item, [string] $InstalledVersion, [string] $TargetVersion) {
-    if ($Item.Key -notin @('Server', 'SessionWorker')) { return }
-    $installed = ($InstalledVersion -split '\+')[0].TrimStart('v')
-    $target = $TargetVersion.TrimStart('v')
-    if (-not $installed) { throw 'Cannot establish the installed harness version; refusing to replace its binaries.' }
-    if ([version](($target -split '-')[0]) -gt [version](($installed -split '-')[0]) -or $target -eq $installed) { return }
-    if ((Get-ProcessesUnder $Item.InstallDir).Count -gt 0) {
-        throw 'The harness host is still running. Stop it before preparing or installing a rollback.'
-    }
-
-    $settings = Read-AppSettings $Item.InstallDir
-    $harnessRoot = Get-JsonValue $settings 'Harness:DataDirectory'
-    $machineHarnessRoot = [Environment]::GetEnvironmentVariable('Harness__DataDirectory', 'Machine')
-    if ($machineHarnessRoot) { $harnessRoot = $machineHarnessRoot }
-    $environmentRoot = [Environment]::GetEnvironmentVariable('POLYGENT_HARNESS_DATA_DIR', 'Machine')
-    $serviceSettings = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($Item.Definition.ServiceName)" -ErrorAction SilentlyContinue
-    foreach ($entry in $serviceSettings.Environment) {
-        if ($entry -like 'Harness__DataDirectory=*') { $harnessRoot = $entry.Substring('Harness__DataDirectory='.Length) }
-        if ($entry -like 'POLYGENT_HARNESS_DATA_DIR=*') { $environmentRoot = $entry.Substring('POLYGENT_HARNESS_DATA_DIR='.Length) }
-    }
-    if ($environmentRoot) { $harnessRoot = $environmentRoot }
-    if (-not $harnessRoot) {
-        $service = Get-InstalledService $Item.Definition.ServiceName
-        if ($service.StartName -ne 'LocalSystem') {
-            throw 'Rollback requires an explicit Harness:DataDirectory for a service using a custom account. Verify its actual harness directory before retrying.'
-        }
-        $harnessRoot = Join-Path $env:SystemRoot 'System32\config\systemprofile\.polygent\harness'
-    }
-    if (-not [IO.Path]::IsPathRooted($harnessRoot)) { throw 'Rollback requires an absolute harness data directory.' }
-    $sessionsRoot = Join-Path $harnessRoot 'sessions'
-    if (-not (Test-Path -LiteralPath $sessionsRoot)) { return }
-    foreach ($session in Get-ChildItem -LiteralPath $sessionsRoot -Directory -Force) {
-        $journal = Join-Path $session.FullName 'journal'
-        if ((Test-Path -LiteralPath $journal) -and (Get-ChildItem -LiteralPath $journal -File -Force -Filter '*.jsonl')) {
-            throw "Rollback blocked: harness journals remain in '$harnessRoot'. With the host stopped, use a build containing --prepare-harness-rollback to convert this directory into checkpoints with a new backup outside it, then retry. See docs/modules/polygent-code-harness.md. The installed binaries have not been replaced."
-        }
     }
 }
 
@@ -1261,20 +1222,10 @@ function Get-FreeSpaceGb([string] $Path) {
     return $null
 }
 
-function ConvertFrom-JwtPayload([string] $Token) {
-    $parts = "$Token" -split '\.'
-    if ($parts.Count -lt 2) { return $null }
-    $payload = $parts[1].Replace('-', '+').Replace('_', '/')
-    switch ($payload.Length % 4) { 2 { $payload += '==' } 3 { $payload += '=' } }
-    try { return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json }
-    catch { return $null }
-}
-
-# The services run as LocalSystem, whose own profile has no command-line tool logins. The login of
-# the admin running this script can be shared instead, per host, in the UI's Agent Logins section:
-# the Claude Code login folder (Polygent then also launches that account's own Claude CLI install)
-# and the Codex login folder for the ChatGPT/Codex subscription used by OpenAI models. The script
-# detects them and prints the folders to paste there in Next steps.
+# The services run as LocalSystem, whose own profile has no command-line tool logins. The Claude Code
+# login of the admin running this script can be shared instead, per host, in the UI's Agent Logins
+# section (Polygent then also launches that account's own Claude CLI install). The script detects it
+# and prints the folder to paste there in Next steps.
 function Find-ClaudeLogin {
     $directory = Join-Path $env:USERPROFILE '.claude'
     $credentials = Join-Path $directory '.credentials.json'
@@ -1287,21 +1238,6 @@ function Find-ClaudeLogin {
         (Join-Path $env:APPDATA 'npm\claude.cmd')
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
     return [pscustomobject]@{ Directory = $directory; Plan = $plan; CliFound = [bool] $cli }
-}
-
-function Find-CodexLogin {
-    $directory = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
-    $authPath = Join-Path $directory 'auth.json'
-    if (-not (Test-Path $authPath)) { return $null }
-    try { $auth = Get-Content -Raw -Path $authPath | ConvertFrom-Json } catch { return $null }
-    # An API-key-only login carries no OAuth tokens and is not a subscription.
-    if (-not $auth.tokens -or -not $auth.tokens.refresh_token) { return $null }
-    $plan = $null
-    foreach ($token in $auth.tokens.access_token, $auth.tokens.id_token) {
-        $claims = ConvertFrom-JwtPayload $token
-        if ($claims -and $claims.'https://api.openai.com/auth'.chatgpt_plan_type) { $plan = $claims.'https://api.openai.com/auth'.chatgpt_plan_type; break }
-    }
-    return [pscustomobject]@{ Directory = $directory; Plan = $plan }
 }
 
 function Get-StoragePath($Key, $Settings) {
@@ -1523,11 +1459,10 @@ foreach ($key in 'SessionWorker', 'DeployWorker') {
     Set-Variable -Name $variable -Value (Read-Secret $prompt)
 }
 
-# Command-line model logins are set per host in the UI; detect the admin's own logins so Next steps
-# can print the folders to paste there.
+# The Claude Code login is set per host in the UI; detect the admin's own login so Next steps can
+# print the folder to paste there.
 $sessionHosts = @($active | Where-Object { $_.Key -in 'Server', 'SessionWorker' })
 $claudeLogin = if ($sessionHosts.Count -gt 0) { Find-ClaudeLogin } else { $null }
-$codexLogin = if ($sessionHosts.Count -gt 0) { Find-CodexLogin } else { $null }
 
 #endregion
 
@@ -1679,7 +1614,6 @@ try {
         if ($isUpgrade) {
             if ($previous) { Write-Note "Installed version: $previous" }
             Stop-ComponentService $definition.ServiceName $item.InstallDir (Get-StopDrainSeconds $item)
-            Assert-HarnessRollbackReady $item $previous $releaseVersion
         }
         else {
             if ((Test-Path $item.InstallDir) -and (Get-ChildItem -Path $item.InstallDir -Force)) {
@@ -1892,14 +1826,6 @@ if (@($results | Where-Object { $_.Action -ne 'Uninstall' -and $_.Item.Key -in '
     }
     else {
         Write-Note "Claude Code models: sign in with 'claude auth login', then set Claude Code Login Folder to that account's .claude folder in $loginLocation."
-    }
-    if ($codexLogin) {
-        $suffix = if ($codexLogin.Plan) { " (ChatGPT $($codexLogin.Plan) plan)" } else { '' }
-        Write-Note "OpenAI subscription: to run OpenAI models with ${env:USERNAME}'s ChatGPT subscription$suffix, set Codex Login Folder to $($codexLogin.Directory) in $loginLocation."
-        if ($codexLogin.Plan -eq 'free') { Write-Warning 'The ChatGPT Free plan may not include Codex usage; OpenAI models then fall back to the OpenAI API key.' }
-    }
-    else {
-        Write-Note "OpenAI subscription: sign in with 'codex login' and set Codex Login Folder to that account's .codex folder in $loginLocation, or save an OpenAI API key in Backend Connections."
     }
     Write-Note 'Check Backend readiness on the Hosts page for the status of every command-line model.'
 }
