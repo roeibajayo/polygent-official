@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-09",
+  "agentClis": {
+    "claudecode": {
+      "tiers": {
+        "max": { "model": "fable", "effort": "high" },
+        "high": { "model": "opus", "effort": "high" },
+        "default": { "model": "sonnet", "effort": "medium" },
+        "instant": { "model": "haiku", "effort": "low" }
+      },
+      "models": [
+        {
+          "id": "claude-fable-5-2",
+          "name": "Claude Code Fable",
+          "aliases": ["fable", "fable-5.2", "claude-fable-5.2"],
+          "status": "current",
+          "releaseDate": "2026-11-09",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 16.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "2.1.321"
+        },
+        {
+          "id": "claude-haiku-5-5",
+          "name": "Claude Code Haiku",
+          "aliases": ["haiku", "haiku-5.5", "claude-haiku-5.5"],
+          "status": "current",
+          "releaseDate": "2026-10-07",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 0.10,
+            "outputPerMillion": 0.50,
+            "cacheWritePerMillion": 0.20,
+            "cacheReadPerMillion": 0.01,
+            "longContext": {
+              "thresholdTokens": 100000,
+              "inputPerMillion": 0.50,
+              "outputPerMillion": 2.50,
+              "cacheWritePerMillion": 1.00,
+              "cacheReadPerMillion": 0.05
+            }
+          },
+          "minimumCliVersion": "2.1.293"
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "name": "Claude Code Sonnet",
+          "aliases": ["sonnet", "sonnet-5.5", "claude-sonnet-5.5"],
+          "status": "current",
+          "releaseDate": "2026-09-28",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 4.00,
+            "cacheReadPerMillion": 0.10
+          },
+          "minimumCliVersion": "2.1.284"
+        },
+        {
+          "id": "claude-opus-5-5",
+          "name": "Claude Code Opus",
+          "aliases": ["opus", "opus-5.5", "claude-opus-5.5"],
+          "status": "current",
+          "releaseDate": "2026-09-22",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 4.00,
+            "outputPerMillion": 20.00,
+            "cacheWritePerMillion": 8.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "2.1.280"
+        }
+      ]
+    },
+    "codex": {
+      "tiers": {
+        "max": { "model": "gpt-6-sol", "effort": "xhigh" },
+        "high": { "model": "gpt-6-sol", "effort": "high" },
+        "default": { "model": "gpt-6-luna", "effort": "medium" },
+        "instant": { "model": "gpt-6-luna", "effort": "low" }
+      },
+      "models": [
+        {
+          "id": "gpt-6-sol",
+          "name": "Codex GPT-6 Sol",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "0.156.0"
+        },
+        {
+          "id": "gpt-6-luna",
+          "name": "Codex GPT-6 Luna",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 0.10,
+            "outputPerMillion": 0.50,
+            "cacheWritePerMillion": 0.125,
+            "cacheReadPerMillion": 0.01
+          },
+          "minimumCliVersion": "0.156.0"
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "name": "Codex GPT-5.6 Terra",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 12.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "0.156.0"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "name": "Codex GPT-5.6 Luna",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 0.20,
+            "outputPerMillion": 1.20,
+            "cacheWritePerMillion": 0.25,
+            "cacheReadPerMillion": 0.02
+          },
+          "minimumCliVersion": "0.174.0"
+        }
+      ]
+    },
+    "antigravity": {
+      "tiers": {
+        "max": { "model": "gemini-pro-agent" },
+        "high": { "model": "gemini-3.8-flash-high" },
+        "default": { "model": "gemini-3.8-flash-medium" },
+        "instant": { "model": "gemini-3.8-flash-low" }
+      },
+      "models": [
+        {
+          "id": "gemini-pro-agent",
+          "name": "Antigravity Gemini 3.1 Pro (High)",
+          "aliases": [],
+          "status": "current",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 12.00,
+            "cacheWritePerMillion": 2.00,
+            "cacheReadPerMillion": 0.20,
+            "longContext": {
+              "thresholdTokens": 200000,
+              "inputPerMillion": 4.00,
+              "outputPerMillion": 18.00,
+              "cacheWritePerMillion": 4.00,
+              "cacheReadPerMillion": 0.40
+            }
+          },
+          "minimumCliVersion": "1.5.1"
+        },
+        {
+          "id": "gemini-3.8-flash-high",
+          "name": "Antigravity Gemini 3.8 Flash (High)",
+          "aliases": [],
+          "status": "current",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 0.75,
+            "outputPerMillion": 3.75,
+            "cacheWritePerMillion": 0.75,
+            "cacheReadPerMillion": 0.075
+          },
+          "minimumCliVersion": "1.5.1"
+        },
+        {
+          "id": "gemini-3.8-flash-medium",
+          "name": "Antigravity Gemini 3.8 Flash (Medium)",
+          "aliases": [],
+          "status": "current",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 0.75,
+            "outputPerMillion": 3.75,
+            "cacheWritePerMillion": 0.75,
+            "cacheReadPerMillion": 0.075
+          },
+          "minimumCliVersion": "1.5.1"
+        },
+        {
+          "id": "gemini-3.8-flash-low",
+          "name": "Antigravity Gemini 3.8 Flash (Low)",
+          "aliases": [],
+          "status": "current",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 0.75,
+            "outputPerMillion": 3.75,
+            "cacheWritePerMillion": 0.75,
+            "cacheReadPerMillion": 0.075
+          },
+          "minimumCliVersion": "1.5.1"
+        }
+      ]
+    },
+    "opencode": {
+      "tiers": {
+        "max": { "model": "opencode/claude-fable-5-2", "effort": "high" },
+        "high": { "model": "opencode/claude-opus-5-5", "effort": "high" },
+        "default": { "model": "opencode/claude-sonnet-5-5", "effort": "medium" },
+        "instant": { "model": "opencode/claude-haiku-5-5", "effort": "low" }
+      },
+      "models": [
+        {
+          "id": "opencode/claude-fable-5-2",
+          "name": "OpenCode Zen Claude Fable 5.2",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "1.19.6"
+        },
+        {
+          "id": "opencode/claude-opus-5-5",
+          "name": "OpenCode Zen Claude Opus 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 4.00,
+            "outputPerMillion": 20.00,
+            "cacheWritePerMillion": 5.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "1.19.6"
+        },
+        {
+          "id": "opencode/claude-sonnet-5-5",
+          "name": "OpenCode Zen Claude Sonnet 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.10
+          },
+          "minimumCliVersion": "1.19.6"
+        },
+        {
+          "id": "opencode/claude-haiku-5-5",
+          "name": "OpenCode Zen Claude Haiku 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 0.10,
+            "outputPerMillion": 0.50,
+            "cacheWritePerMillion": 0.125,
+            "cacheReadPerMillion": 0.01
+          },
+          "minimumCliVersion": "1.19.6"
+        }
+      ]
+    },
+    "kilocode": {
+      "tiers": {
+        "max": { "model": "kilo/anthropic/claude-fable-5.2", "effort": "high" },
+        "high": { "model": "kilo/anthropic/claude-opus-5.5", "effort": "high" },
+        "default": { "model": "kilo/anthropic/claude-sonnet-5.5", "effort": "medium" },
+        "instant": { "model": "kilo/anthropic/claude-haiku-5.5", "effort": "low" }
+      },
+      "models": [
+        {
+          "id": "kilo/anthropic/claude-fable-5.2",
+          "name": "Kilo Code Claude Fable 5.2",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "7.8.40"
+        },
+        {
+          "id": "kilo/anthropic/claude-opus-5.5",
+          "name": "Kilo Code Claude Opus 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 4.00,
+            "outputPerMillion": 20.00,
+            "cacheWritePerMillion": 5.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "7.8.40"
+        },
+        {
+          "id": "kilo/anthropic/claude-sonnet-5.5",
+          "name": "Kilo Code Claude Sonnet 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.10
+          },
+          "minimumCliVersion": "7.8.40"
+        },
+        {
+          "id": "kilo/anthropic/claude-haiku-5.5",
+          "name": "Kilo Code Claude Haiku 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["none", "low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 0.10,
+            "outputPerMillion": 0.50,
+            "cacheWritePerMillion": 0.125,
+            "cacheReadPerMillion": 0.01
+          },
+          "minimumCliVersion": "7.8.40"
+        }
+      ]
+    }
+  }
+}
