@@ -1818,7 +1818,7 @@ foreach ($result in $results | Where-Object { $_.Action -eq 'Uninstall' -and $_.
     Write-Note "$($result.Item.Definition.Label): delete this machine's host on the Hosts page, and revoke its host API key."
 }
 if (@($results | Where-Object { $_.Action -ne 'Uninstall' -and $_.Item.Key -in 'Server', 'SessionWorker' }).Count -gt 0) {
-    $loginLocation = "the host's Agent Logins section (Hosts page, or Polygent Code -> Settings in the open-source edition)"
+    $loginLocation = "the host's Agent Logins section (Hosts page, or Harness -> Settings in the open-source edition)"
     if ($claudeLogin) {
         $details = @($(if ($claudeLogin.Plan) { "$($claudeLogin.Plan) plan" }), $(if (-not $claudeLogin.CliFound) { 'CLI not found' })) | Where-Object { $_ }
         $suffix = if ($details) { " ($($details -join ', '))" } else { '' }
