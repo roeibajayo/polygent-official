@@ -96,6 +96,11 @@ param(
     # Default: none (the worker takes the whole port).
     [string] $SessionWorkerListenHostname,
 
+    # Session Worker in ServerConnects mode: listen on 127.0.0.1 only, so no other machine reaches the port, for a
+    # worker a Polygent server on the same machine relays (WorkerRelay). No inbound firewall rule is added.
+    # Cannot be combined with -SessionWorkerListenHostname. Pass -SessionWorkerListenLocalOnly:$false to turn it off.
+    [switch] $SessionWorkerListenLocalOnly,
+
     # Session Worker in ServerConnects mode: SelfSigned (the worker's own certificate, trusted by the
     # pairing code) or MachineStore (a CA certificate for -SessionWorkerListenHostname in
     # Cert:\LocalMachine\My, trusted by its issuer; renewals need no new pairing). Default: SelfSigned.
@@ -177,6 +182,9 @@ if ($SessionWorkerConnectionMode -and $SessionWorkerConnectionMode -notin 'Worke
 if ($SessionWorkerListenPort -lt 1 -or $SessionWorkerListenPort -gt 65535) { throw "-SessionWorkerListenPort must be a TCP port; got $SessionWorkerListenPort." }
 if ($SessionWorkerListenHostname -and [Uri]::CheckHostName($SessionWorkerListenHostname) -ne 'Dns') {
     throw "-SessionWorkerListenHostname must be a DNS host name such as worker.example.com; got '$SessionWorkerListenHostname'."
+}
+if ($SessionWorkerListenLocalOnly -and $SessionWorkerListenHostname) {
+    throw '-SessionWorkerListenLocalOnly cannot be combined with -SessionWorkerListenHostname: the worker listens either on this machine only, for a relay, or for a host name through HTTP.sys.'
 }
 if ($SessionWorkerListenCertificate -and $SessionWorkerListenCertificate -notin 'SelfSigned', 'MachineStore') {
     throw "-SessionWorkerListenCertificate accepts SelfSigned or MachineStore; got '$SessionWorkerListenCertificate'."
@@ -1542,8 +1550,13 @@ if ($active.Count -gt 0) {
 if ($PublicUrl) { Write-Host "  Public URL:        $PublicUrl" }
 if ($ServerUrl -and $connectingWorkers.Count -gt 0) { Write-Host "  Server URL:        $ServerUrl" }
 if ($serverConnectsWorker) {
-    $listenAt = if ($SessionWorkerListenHostname) { "$($SessionWorkerListenHostname):$SessionWorkerListenPort (shared through HTTP.sys)" } else { "port $SessionWorkerListenPort" }
-    Write-Host "  Session Worker:    the server connects to it at $listenAt (inbound firewall rule added)"
+    if ($SessionWorkerListenLocalOnly) {
+        Write-Host "  Session Worker:    listens on 127.0.0.1:$SessionWorkerListenPort only, for a relay on this machine (no firewall rule)"
+    }
+    else {
+        $listenAt = if ($SessionWorkerListenHostname) { "$($SessionWorkerListenHostname):$SessionWorkerListenPort (shared through HTTP.sys)" } else { "port $SessionWorkerListenPort" }
+        Write-Host "  Session Worker:    the server connects to it at $listenAt (inbound firewall rule added)"
+    }
 }
 if ($WorkerName -and $newWorkers.Count -gt 0) { Write-Host "  Worker name:       $WorkerName" }
 $toInstall = @($(if ($missingPrerequisites.DotNet) { '.NET 10 Hosting Bundle' }), $(if ($missingPrerequisites.Git) { 'Git for Windows' })) | Where-Object { $_ }
@@ -1658,6 +1671,7 @@ try {
                     if ($PSBoundParameters.ContainsKey('SessionWorkerListenPort') -or -not $isUpgrade) { Set-JsonValue $settings 'ListenPort' $SessionWorkerListenPort; $changed = $true }
                     if ($SessionWorkerListenHostname) { Set-JsonValue $settings 'ListenHostname' $SessionWorkerListenHostname; $changed = $true }
                     if ($SessionWorkerListenCertificate) { Set-JsonValue $settings 'ListenCertificate' $SessionWorkerListenCertificate; $changed = $true }
+                    if ($PSBoundParameters.ContainsKey('SessionWorkerListenLocalOnly')) { Set-JsonValue $settings 'ListenLocalOnly' ([bool]$SessionWorkerListenLocalOnly); $changed = $true }
                 }
                 else {
                     if ($ServerUrl) { Set-JsonValue $settings 'ApiUrl' $ServerUrl; $changed = $true }
@@ -1692,9 +1706,14 @@ try {
         # The server connects to this worker, so Windows Firewall must let it in on the listen port.
         # Through HTTP.sys (a host name) the connection belongs to Windows itself, not to the worker's
         # program, and under the launcher the worker's path changes with each version it switches to,
-        # so those rules are for the port alone.
+        # so those rules are for the port alone. A local-only worker is reached through a relay on this
+        # machine, so it needs no rule.
         $listenSettings = if ($item.Key -eq 'SessionWorker') { Read-AppSettings $item.InstallDir } else { $null }
-        if ($listenSettings -and "$(Get-JsonValue $listenSettings 'ConnectionMode')" -eq 'ServerConnects') {
+        $listenLocalOnly = $listenSettings -and "$(Get-JsonValue $listenSettings 'ListenLocalOnly')" -eq 'True'
+        if ($listenLocalOnly -and "$(Get-JsonValue $listenSettings 'ConnectionMode')" -eq 'ServerConnects') {
+            Write-Note 'The Session Worker listens on 127.0.0.1 only (ListenLocalOnly), so no inbound firewall rule was added.'
+        }
+        if ($listenSettings -and -not $listenLocalOnly -and "$(Get-JsonValue $listenSettings 'ConnectionMode')" -eq 'ServerConnects') {
             $listenPort = Get-JsonValue $listenSettings 'ListenPort'
             if (-not $listenPort) { $listenPort = 443 }
             if (Get-JsonValue $listenSettings 'ListenHostname') {
