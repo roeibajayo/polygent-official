@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-16",
   "agentClis": {
     "claudecode": {
       "tiers": {
@@ -94,11 +94,13 @@
         "default": { "model": "gpt-6-luna", "effort": "medium" },
         "instant": { "model": "gpt-6-luna", "effort": "low" }
       },
+      "families": ["astra", "sol", "terra", "luna"],
       "models": [
         {
           "id": "gpt-6-sol",
           "name": "Codex GPT-6 Sol",
           "aliases": [],
+          "family": "sol",
           "status": "current",
           "effortLevels": ["low", "medium", "high", "xhigh"],
           "defaultEffort": "medium",
@@ -115,6 +117,7 @@
           "id": "gpt-6-luna",
           "name": "Codex GPT-6 Luna",
           "aliases": [],
+          "family": "luna",
           "status": "current",
           "effortLevels": ["low", "medium", "high", "xhigh"],
           "defaultEffort": "medium",
@@ -131,6 +134,7 @@
           "id": "gpt-5.6-terra",
           "name": "Codex GPT-5.6 Terra",
           "aliases": [],
+          "family": "terra",
           "status": "current",
           "effortLevels": ["low", "medium", "high", "xhigh"],
           "defaultEffort": "medium",
@@ -147,6 +151,7 @@
           "id": "gpt-5.6-luna",
           "name": "Codex GPT-5.6 Luna",
           "aliases": [],
+          "family": "luna",
           "status": "current",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
           "defaultEffort": "medium",
