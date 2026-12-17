@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "agentClis": {
     "claudecode": {
       "tiers": {
@@ -84,6 +84,151 @@
             "cacheReadPerMillion": 0.20
           },
           "minimumCliVersion": "2.1.280"
+        },
+        {
+          "id": "claude-fable-5-1",
+          "name": "Claude Code Fable 5.1",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-09-01",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 10.00,
+            "outputPerMillion": 50.00,
+            "cacheWritePerMillion": 20.00,
+            "cacheReadPerMillion": 0.25
+          },
+          "minimumCliVersion": "2.1.257"
+        },
+        {
+          "id": "claude-haiku-4-5-20251001",
+          "name": "Claude Code Haiku 4.5",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2025-10-15",
+          "contextWindowTokens": 200000,
+          "price": {
+            "inputPerMillion": 1.00,
+            "outputPerMillion": 5.00,
+            "cacheWritePerMillion": 2.00,
+            "cacheReadPerMillion": 0.10
+          }
+        },
+        {
+          "id": "claude-sonnet-5",
+          "name": "Claude Code Sonnet 5",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-06-30",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 4.00,
+            "cacheReadPerMillion": 0.20
+          }
+        },
+        {
+          "id": "claude-opus-5",
+          "name": "Claude Code Opus 5",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-07-24",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 5.00,
+            "outputPerMillion": 25.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.50
+          }
+        },
+        {
+          "id": "claude-fable-5",
+          "name": "Claude Code Fable 5",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-06-09",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 10.00,
+            "outputPerMillion": 50.00,
+            "cacheWritePerMillion": 20.00,
+            "cacheReadPerMillion": 1.00
+          }
+        },
+        {
+          "id": "claude-opus-4-8",
+          "name": "Claude Code Opus 4.8",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-05-28",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 5.00,
+            "outputPerMillion": 25.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.50
+          }
+        },
+        {
+          "id": "claude-opus-4-7",
+          "name": "Claude Code Opus 4.7",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-04-16",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 5.00,
+            "outputPerMillion": 25.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.50
+          }
+        },
+        {
+          "id": "claude-opus-4-6",
+          "name": "Claude Code Opus 4.6",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-02-05",
+          "effortLevels": ["low", "medium", "high", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 200000,
+          "contextWindowNote": "Claude Code runs this model at 200K; 1M only through its [1m] variant (code.claude.com/docs/en/model-config). The API window is 1M.",
+          "price": {
+            "inputPerMillion": 5.00,
+            "outputPerMillion": 25.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.50
+          }
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Code Sonnet 4.6",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-02-17",
+          "effortLevels": ["low", "medium", "high", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 200000,
+          "contextWindowNote": "Claude Code runs this model at 200K; 1M only through its [1m] variant (code.claude.com/docs/en/model-config). The API window is 1M.",
+          "price": {
+            "inputPerMillion": 3.00,
+            "outputPerMillion": 15.00,
+            "cacheWritePerMillion": 6.00,
+            "cacheReadPerMillion": 0.30
+          }
         }
       ]
     },
@@ -163,6 +308,129 @@
             "cacheReadPerMillion": 0.02
           },
           "minimumCliVersion": "0.174.0"
+        },
+        {
+          "id": "gpt-6.3-astra",
+          "name": "Codex GPT-6.3 Astra",
+          "aliases": [],
+          "family": "astra",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.40
+          },
+          "minimumCliVersion": "0.178.0"
+        },
+        {
+          "id": "gpt-6.2-astra",
+          "name": "Codex GPT-6.2 Astra",
+          "aliases": [],
+          "family": "astra",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.40
+          },
+          "minimumCliVersion": "0.178.0"
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "name": "Codex GPT-6.2 Sol",
+          "aliases": [],
+          "family": "sol",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 475000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.10,
+            "longContext": {
+              "thresholdTokens": 272000,
+              "inputPerMillion": 4.00,
+              "outputPerMillion": 15.00,
+              "cacheWritePerMillion": 5.00,
+              "cacheReadPerMillion": 0.20
+            }
+          },
+          "minimumCliVersion": "0.178.0"
+        },
+        {
+          "id": "gpt-6.1-terra",
+          "name": "Codex GPT-6.1 Terra",
+          "aliases": [],
+          "family": "terra",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 475000,
+          "price": {
+            "inputPerMillion": 1.00,
+            "outputPerMillion": 5.00,
+            "cacheWritePerMillion": 1.25,
+            "cacheReadPerMillion": 0.05,
+            "longContext": {
+              "thresholdTokens": 272000,
+              "inputPerMillion": 2.00,
+              "outputPerMillion": 7.50,
+              "cacheWritePerMillion": 2.50,
+              "cacheReadPerMillion": 0.10
+            }
+          },
+          "minimumCliVersion": "0.178.0"
+        },
+        {
+          "id": "gpt-6.1-sol",
+          "name": "Codex GPT-6.1 Sol",
+          "aliases": [],
+          "family": "sol",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "low",
+          "contextWindowTokens": 475000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.10,
+            "longContext": {
+              "thresholdTokens": 272000,
+              "inputPerMillion": 4.00,
+              "outputPerMillion": 15.00,
+              "cacheWritePerMillion": 5.00,
+              "cacheReadPerMillion": 0.20
+            }
+          },
+          "minimumCliVersion": "0.178.0"
+        },
+        {
+          "id": "gpt-6-astra",
+          "name": "Codex GPT-6 Astra",
+          "aliases": [],
+          "family": "astra",
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 258400,
+          "price": {
+            "inputPerMillion": 10.00,
+            "outputPerMillion": 50.00,
+            "cacheWritePerMillion": 12.50,
+            "cacheReadPerMillion": 1.00
+          },
+          "minimumCliVersion": "0.178.0"
         }
       ]
     },
