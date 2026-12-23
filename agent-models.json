@@ -281,7 +281,7 @@
           "aliases": [],
           "family": "sol",
           "status": "current",
-          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
           "defaultEffort": "medium",
           "contextWindowTokens": 258400,
           "price": {
@@ -298,7 +298,7 @@
           "aliases": [],
           "family": "luna",
           "status": "current",
-          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
           "defaultEffort": "medium",
           "contextWindowTokens": 258400,
           "price": {
@@ -314,8 +314,8 @@
           "name": "Codex GPT-5.6 Terra",
           "aliases": [],
           "family": "terra",
-          "status": "current",
-          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "status": "legacy",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
           "defaultEffort": "medium",
           "contextWindowTokens": 258400,
           "price": {
