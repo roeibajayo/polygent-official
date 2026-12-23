@@ -538,6 +538,40 @@
             "cacheReadPerMillion": 0.075
           },
           "minimumCliVersion": "1.5.1"
+        },
+        {
+          "id": "gemini-helium",
+          "name": "Antigravity Gemini Helium",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-12-18",
+          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "defaultEffort": "high",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 1.50,
+            "outputPerMillion": 7.50,
+            "cacheWritePerMillion": 1.50,
+            "cacheReadPerMillion": 0.075
+          },
+          "minimumCliVersion": "1.6.2"
+        },
+        {
+          "id": "gemini-4-hydrogen",
+          "name": "Antigravity Gemini Hydrogen",
+          "aliases": [],
+          "status": "current",
+          "releaseDate": "2026-11-12",
+          "effortLevels": ["low", "medium", "high", "xhigh"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1048576,
+          "price": {
+            "inputPerMillion": 1.50,
+            "outputPerMillion": 7.50,
+            "cacheWritePerMillion": 1.50,
+            "cacheReadPerMillion": 0.075
+          },
+          "minimumCliVersion": "1.5.28"
         }
       ]
     },
