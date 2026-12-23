@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-23",
   "agentClis": {
     "claudecode": {
       "tiers": {
@@ -17,7 +17,7 @@
           "status": "current",
           "releaseDate": "2026-11-09",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "medium",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 8.00,
@@ -34,7 +34,7 @@
           "status": "current",
           "releaseDate": "2026-10-07",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "medium",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 0.10,
@@ -52,13 +52,30 @@
           "minimumCliVersion": "2.1.293"
         },
         {
-          "id": "claude-sonnet-5-5",
+          "id": "claude-sonnet-5-6",
           "name": "Claude Code Sonnet",
-          "aliases": ["sonnet", "sonnet-5.5", "claude-sonnet-5.5"],
+          "aliases": ["sonnet", "sonnet-5.6", "claude-sonnet-5.6"],
+          "status": "current",
+          "releaseDate": "2026-12-21",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 4.00,
+            "cacheReadPerMillion": 0.10
+          },
+          "minimumCliVersion": "2.1.354"
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "name": "Claude Code Sonnet 5.5",
+          "aliases": ["sonnet-5.5", "claude-sonnet-5.5"],
           "status": "current",
           "releaseDate": "2026-09-28",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "medium",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 2.00,
@@ -69,13 +86,30 @@
           "minimumCliVersion": "2.1.284"
         },
         {
-          "id": "claude-opus-5-5",
+          "id": "claude-opus-5-6",
           "name": "Claude Code Opus",
-          "aliases": ["opus", "opus-5.5", "claude-opus-5.5"],
+          "aliases": ["opus", "opus-5.6", "claude-opus-5.6"],
+          "status": "current",
+          "releaseDate": "2026-12-21",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 4.00,
+            "outputPerMillion": 20.00,
+            "cacheWritePerMillion": 8.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "2.1.354"
+        },
+        {
+          "id": "claude-opus-5-5",
+          "name": "Claude Code Opus 5.5",
+          "aliases": ["opus-5.5", "claude-opus-5.5"],
           "status": "current",
           "releaseDate": "2026-09-22",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "medium",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 4.00,
@@ -92,7 +126,7 @@
           "status": "current",
           "releaseDate": "2026-09-01",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 10.00,
@@ -123,7 +157,7 @@
           "status": "current",
           "releaseDate": "2026-06-30",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 2.00,
@@ -139,7 +173,7 @@
           "status": "current",
           "releaseDate": "2026-07-24",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 5.00,
@@ -155,7 +189,7 @@
           "status": "current",
           "releaseDate": "2026-06-09",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 10.00,
@@ -171,7 +205,7 @@
           "status": "current",
           "releaseDate": "2026-05-28",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 5.00,
@@ -187,7 +221,7 @@
           "status": "current",
           "releaseDate": "2026-04-16",
           "effortLevels": ["low", "medium", "high", "xhigh", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "xhigh",
           "contextWindowTokens": 1000000,
           "price": {
             "inputPerMillion": 5.00,
@@ -203,7 +237,7 @@
           "status": "current",
           "releaseDate": "2026-02-05",
           "effortLevels": ["low", "medium", "high", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 200000,
           "contextWindowNote": "Claude Code runs this model at 200K; 1M only through its [1m] variant (code.claude.com/docs/en/model-config). The API window is 1M.",
           "price": {
@@ -220,7 +254,7 @@
           "status": "current",
           "releaseDate": "2026-02-17",
           "effortLevels": ["low", "medium", "high", "max"],
-          "defaultEffort": "low",
+          "defaultEffort": "high",
           "contextWindowTokens": 200000,
           "contextWindowNote": "Claude Code runs this model at 200K; 1M only through its [1m] variant (code.claude.com/docs/en/model-config). The API window is 1M.",
           "price": {
