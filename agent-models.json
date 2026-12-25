@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-25",
   "agentClis": {
     "claudecode": {
       "tiers": {
@@ -720,6 +720,87 @@
             "cacheReadPerMillion": 0.01
           },
           "minimumCliVersion": "7.8.40"
+        }
+      ]
+    },
+    "copilot": {
+      "tiers": {
+        "max": { "model": "claude-opus-5.5", "effort": "xhigh" },
+        "high": { "model": "claude-opus-5.5", "effort": "high" },
+        "default": { "model": "claude-sonnet-5.5", "effort": "medium" },
+        "instant": { "model": "claude-haiku-5.5", "effort": "low" }
+      },
+      "models": [
+        {
+          "id": "claude-fable-5.2",
+          "name": "Copilot Claude Fable 5.2",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 8.00,
+            "outputPerMillion": 40.00,
+            "cacheWritePerMillion": 10.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "1.0.129"
+        },
+        {
+          "id": "claude-opus-5.5",
+          "name": "Copilot Claude Opus 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 4.00,
+            "outputPerMillion": 20.00,
+            "cacheWritePerMillion": 5.00,
+            "cacheReadPerMillion": 0.20
+          },
+          "minimumCliVersion": "1.0.129"
+        },
+        {
+          "id": "claude-sonnet-5.5",
+          "name": "Copilot Claude Sonnet 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 2.00,
+            "outputPerMillion": 10.00,
+            "cacheWritePerMillion": 2.50,
+            "cacheReadPerMillion": 0.10
+          },
+          "minimumCliVersion": "1.0.129"
+        },
+        {
+          "id": "claude-haiku-5.5",
+          "name": "Copilot Claude Haiku 5.5",
+          "aliases": [],
+          "status": "current",
+          "effortLevels": ["low", "medium", "high", "xhigh", "max"],
+          "defaultEffort": "medium",
+          "contextWindowTokens": 1000000,
+          "price": {
+            "inputPerMillion": 0.10,
+            "outputPerMillion": 0.50,
+            "cacheWritePerMillion": 0.125,
+            "cacheReadPerMillion": 0.01,
+            "longContext": {
+              "thresholdTokens": 100000,
+              "inputPerMillion": 0.50,
+              "outputPerMillion": 2.50,
+              "cacheWritePerMillion": 0.625,
+              "cacheReadPerMillion": 0.05
+            }
+          },
+          "minimumCliVersion": "1.0.129"
         }
       ]
     }
