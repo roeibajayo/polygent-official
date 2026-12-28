@@ -20,6 +20,9 @@
     version from the Server and switches to it, and falls back to the version it ran when the new one
     does not start; the first run of this script on an older worker moves it to this layout.
 
+    A new Server can take over the data of a Polygent Solo on this machine: the script asks, and
+    continues only after Solo is closed. The Server backs that data up before it changes anything.
+
     Missing prerequisites (.NET 10 Hosting Bundle, Git for Windows) are downloaded from their
     vendors, hash-verified, and installed. Services run as LocalSystem.
 
@@ -47,6 +50,11 @@
 
 .EXAMPLE
     .\install-polygent.ps1 -Components SessionWorker -ServerUrl https://polygent.example.com
+
+.EXAMPLE
+    .\install-polygent.ps1 -Components Server -SoloDataFolder "$env:APPDATA\Polygent"
+
+    Installs the Server on the data of your Polygent Solo.
 #>
 [CmdletBinding()]
 param(
@@ -68,6 +76,10 @@ param(
     # Parent folder for component data; each component's StoragePath is a subfolder.
     # Default: the local drive with the most free space (<drive>:\Polygent, or C:\ProgramData\Polygent).
     [string] $DataRoot,
+
+    # New Server: the data folder of the Polygent Solo to upgrade to Team (Solo's StoragePath, by default
+    # %APPDATA%\Polygent). It becomes the Server's StoragePath. Default: ask; a run that asks nothing starts empty.
+    [string] $SoloDataFolder,
 
     # Release to install, e.g. 1.1.0. Default: for workers, the release of the server they connect
     # to; otherwise the latest release.
@@ -124,7 +136,11 @@ param(
     [switch] $SkipCompaction,
 
     # GitHub repository that publishes the release assets.
-    [string] $Repository = 'roeibajayo/polygent-official'
+    [string] $Repository = 'roeibajayo/polygent-official',
+
+    # Set by the script itself when it continues in an elevated window, which can run under another account:
+    # the security identifier of the person who started it, whose Solo data it looks for.
+    [string] $SoloUserSid
 )
 
 # Rebuilds this invocation as an encoded command that runs $ScriptPath with the same arguments.
@@ -192,12 +208,13 @@ if ($SessionWorkerListenCertificate -and $SessionWorkerListenCertificate -notin 
 if ($SessionWorkerListenCertificate -eq 'MachineStore' -and -not $SessionWorkerListenHostname) {
     throw '-SessionWorkerListenCertificate MachineStore needs -SessionWorkerListenHostname: the host name the certificate is issued for.'
 }
+if ($SoloUserSid -and $SoloUserSid -notmatch '^S-1-[0-9-]+$') { throw "-SoloUserSid is set by the script itself; got '$SoloUserSid'." }
 # The worker marks its HTTP.sys certificate bindings with this application ID (HttpSysCertificateBinding).
 $script:SessionWorkerHttpSysAppId = '{5b0f7c1e-3d2a-4f6b-9e8c-7a1d2c3b4e5f}'
 $ProgressPreference = 'SilentlyContinue'
 
 $definitions = [ordered]@{
-    Server        = @{ Label = 'Server'; Summary = 'Web app and API; sessions run on Session Workers'; Asset = 'server'; Folder = 'server'; Exe = 'Polygent.Api.exe'; ServiceName = 'Polygent'; DisplayName = 'Polygent Server' }
+    Server        = @{ Label = 'Server'; Summary = 'Web app and API; runs sessions itself or on Session Workers'; Asset = 'server'; Folder = 'server'; Exe = 'Polygent.Api.exe'; ServiceName = 'Polygent'; DisplayName = 'Polygent Server' }
     SessionWorker = @{ Label = 'Session Worker'; Summary = 'Runs agent sessions on this machine for a Server'; Asset = 'session-worker'; Folder = 'session-worker'; Exe = 'Polygent.SessionWorker.exe'; ServiceName = 'PolygentSessionWorker'; DisplayName = 'Polygent Session Worker' }
     DeployWorker  = @{ Label = 'Deployment Worker'; Summary = 'Runs preview deployment slots on this machine'; Asset = 'deploy-worker'; Folder = 'deploy-worker'; Exe = 'Polygent.DeployWorker.exe'; ServiceName = 'PolygentDeploymentWorker'; DisplayName = 'Polygent Deployment Worker' }
 }
@@ -979,15 +996,23 @@ function Show-CrashLog([string] $Directory) {
 
 # -WorkerExe: the worker a launcher runs. The launcher service stays running and restarts a worker that
 # exits, so the worker's own process is what is checked.
-function Wait-ComponentHealthy([string] $Key, $Definition, [string] $Directory, [string] $WorkerExe) {
+# -SoloUpgrade: the first start backs up and upgrades the Solo data, which takes longer the more there is.
+function Wait-ComponentHealthy([string] $Key, $Definition, [string] $Directory, [string] $WorkerExe, [switch] $SoloUpgrade) {
     $name = $Definition.ServiceName
     if ($Key -eq 'Server') {
         $url = Get-ListenUrl $Directory
         if ($url.StartsWith('http://')) {
             $ping = "$($url.TrimEnd('/'))/api/ping"
-            $deadline = (Get-Date).AddMinutes(2)
+            $started = Get-Date
+            $nextReport = 30
+            $deadline = $started.AddMinutes($(if ($SoloUpgrade) { 120 } else { 2 }))
             while ((Get-Date) -lt $deadline) {
                 if ((Get-Service -Name $name).Status -eq 'Stopped') { break }
+                $elapsed = [int] ((Get-Date) - $started).TotalSeconds
+                if ($SoloUpgrade -and $elapsed -ge $nextReport) {
+                    Write-Note "The Server is backing up and upgrading the Solo data ($elapsed s so far)..."
+                    $nextReport += 30
+                }
                 try {
                     if ((Invoke-WebRequest -Uri $ping -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) {
                         Write-Note "Health check passed: $ping"
@@ -1253,6 +1278,267 @@ function Get-StoragePath($Key, $Settings) {
     return Get-JsonValue $Settings $path
 }
 
+# Whether the installed Server runs sessions itself. LocalHost:Enabled wins; without it the Server follows the default its
+# first start recorded in settings.json (on for a new installation), which exists once the Server was healthy.
+function Test-BuiltInHostOn([string] $InstallDir, [bool] $IsNewInstall) {
+    $settings = Read-AppSettings $InstallDir
+    $configured = Get-JsonValue $settings 'LocalHost:Enabled'
+    if (-not [string]::IsNullOrWhiteSpace("$configured")) { return "$configured" -eq 'true' }
+    $storagePath = Get-StoragePath 'Server' $settings
+    if ($storagePath) {
+        $recorded = Get-JsonValue (Read-JsonFile (Join-Path $storagePath 'settings.json')) 'BuiltInHostByDefault'
+        if ($null -ne $recorded) { return [bool] $recorded }
+    }
+    return $IsNewInstall
+}
+
+function Show-ServerSessionHost([string] $InstallDir, [bool] $IsNewInstall) {
+    $settingsPath = Join-Path $InstallDir $productionSettingsName
+    if (Test-BuiltInHostOn $InstallDir $IsNewInstall) {
+        Write-Warning "Server: the built-in host is on, so sessions run under the Server's own account. Anyone who can start a session could take over the Server."
+        Write-Note 'To remove the risk, run sessions on licensed Session Workers under a separate account: on another machine, or on this one under a'
+        Write-Note "low-privilege service account (not LocalSystem). Then turn the built-in host off: set LocalHost:Enabled to false in $settingsPath and restart the 'Polygent' service."
+    }
+    else {
+        Write-Note 'Server: the built-in host is off, so sessions run only on Session Workers, which need a license. Until one is connected, starting a session fails.'
+        Write-Note "Run a Session Worker on another machine, or on this one under its own low-privilege service account (not LocalSystem), so it cannot read the Server's data folder."
+        Write-Note "To run sessions on the Server itself, under its own account, set LocalHost:Enabled to true in $settingsPath and restart the 'Polygent' service."
+    }
+}
+
+# Polygent Solo keeps these names; SoloInstallerContractTests compares them with the product's.
+$soloDatabaseName = 'polygent.db'
+$soloLockSuffixes = @('.running', '.lock')
+$soloBackupPattern = 'database-backups\solo-before-team-*'
+$soloRunKey = 'Software\Microsoft\Windows\CurrentVersion\Run'
+$soloRunValue = 'Polygent'
+$profileListKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'
+
+function Test-SamePath([string] $First, [string] $Second) {
+    return [IO.Path]::GetFullPath($First).TrimEnd('\') -eq [IO.Path]::GetFullPath($Second).TrimEnd('\')
+}
+
+# Whose data a folder holds: 'Solo', 'Team' (also Solo data that a Team server already opened), or 'None'.
+# Reads the database through the SQLite library of Windows, without changing it.
+function Get-DataEdition([string] $Folder) {
+    $database = Join-Path $Folder $soloDatabaseName
+    if (-not (Test-Path -LiteralPath $database -PathType Leaf)) { return 'None' }
+    if (-not ('PolygentInstaller.Sqlite' -as [type])) {
+        Add-Type -Namespace PolygentInstaller -Name Sqlite -MemberDefinition @'
+[DllImport("winsqlite3")] public static extern int sqlite3_open_v2(byte[] name, out IntPtr database, int flags, IntPtr vfs);
+[DllImport("winsqlite3")] public static extern int sqlite3_busy_timeout(IntPtr database, int milliseconds);
+[DllImport("winsqlite3")] public static extern int sqlite3_prepare_v2(IntPtr database, byte[] sql, int length, out IntPtr statement, IntPtr tail);
+[DllImport("winsqlite3")] public static extern int sqlite3_step(IntPtr statement);
+[DllImport("winsqlite3")] public static extern int sqlite3_column_int(IntPtr statement, int column);
+[DllImport("winsqlite3")] public static extern int sqlite3_finalize(IntPtr statement);
+[DllImport("winsqlite3")] public static extern int sqlite3_close(IntPtr database);
+'@
+    }
+    $sqlite = [PolygentInstaller.Sqlite]
+    $utf8 = New-Object Text.UTF8Encoding $false
+    # Without a write-ahead log nothing else is needed, and an immutable open leaves no -wal and -shm files behind.
+    $wal = Get-Item -LiteralPath "$database-wal" -Force -ErrorAction SilentlyContinue
+    $name = ([Uri] $database).AbsoluteUri + $(if (-not $wal -or $wal.Length -eq 0) { '?immutable=1' })
+    $sql = "SELECT SUM(name = '__PaidMigrationsHistory'), SUM(name = '__EFMigrationsHistory') FROM sqlite_master WHERE type = 'table'"
+    $handle = [IntPtr]::Zero
+    $statement = [IntPtr]::Zero
+    try {
+        $code = $sqlite::sqlite3_open_v2($utf8.GetBytes("$name`0"), [ref] $handle, 0x41, [IntPtr]::Zero)  # read-only, URI name
+        if ($code -eq 0) {
+            [void] $sqlite::sqlite3_busy_timeout($handle, 5000)
+            $code = $sqlite::sqlite3_prepare_v2($handle, $utf8.GetBytes("$sql`0"), -1, [ref] $statement, [IntPtr]::Zero)
+        }
+        if ($code -eq 0) { $code = $sqlite::sqlite3_step($statement) }
+        if ($code -ne 100) { throw "Could not read the database $database (SQLite error $code)." }
+        if ($sqlite::sqlite3_column_int($statement, 0) -gt 0) { return 'Team' }
+        if ($sqlite::sqlite3_column_int($statement, 1) -gt 0) { return 'Solo' }
+        return 'None'
+    }
+    finally {
+        [void] $sqlite::sqlite3_finalize($statement)
+        [void] $sqlite::sqlite3_close($handle)
+    }
+}
+
+# Where a Windows account's Solo keeps its data. Read from the account's profile and registry, because this window can run
+# under another administrator's account. $null for an account without a profile here.
+function Get-SoloUser([string] $Sid) {
+    $profilePath = (Get-ItemProperty -LiteralPath "$profileListKey\$Sid" -ErrorAction SilentlyContinue).ProfileImagePath
+    if (-not $profilePath) { return $null }
+    $hive = "Registry::HKEY_USERS\$Sid"
+    $variables = Get-ItemProperty -LiteralPath "$hive\Environment" -ErrorAction SilentlyContinue
+    $setting = {
+        param($name)
+        if ("$($variables.$name)".Trim()) { return $variables.$name }
+        return [Environment]::GetEnvironmentVariable($name, 'Machine')
+    }
+    $dataFolder = & $setting 'StoragePath'
+    if (-not $dataFolder) {
+        $appData = if ($Sid -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { [Environment]::GetFolderPath('ApplicationData') }
+            else { (Get-ItemProperty -LiteralPath "$hive\Volatile Environment" -ErrorAction SilentlyContinue).APPDATA }
+        if (-not $appData) { $appData = Join-Path $profilePath 'AppData\Roaming' }
+        $dataFolder = Join-Path $appData 'Polygent'
+    }
+    $transcripts = @((& $setting 'POLYGENT_HARNESS_DATA_DIR'), (& $setting 'Harness__DataDirectory'), (Join-Path $profilePath '.polygent\harness')) |
+        Where-Object { $_ } | Select-Object -First 1
+    return [pscustomobject]@{
+        Name = Split-Path -Leaf $profilePath; Hive = $hive; DataFolder = $dataFolder; Transcripts = $transcripts
+        CustomDatabase = [bool] (& $setting 'Database__ConnectionString')
+    }
+}
+
+# The account whose Solo opens this folder: the person running the script, or another account of this machine.
+function Find-SoloOwner([string] $Folder, $Person) {
+    if ($Person -and (Test-SamePath $Person.DataFolder $Folder)) { return $Person }
+    foreach ($sid in @((Get-ChildItem -LiteralPath $profileListKey).PSChildName) -match '^S-1-(5-21|12-1)-') {
+        $user = Get-SoloUser $sid
+        if ($user -and (Test-SamePath $user.DataFolder $Folder)) { return $user }
+    }
+    return $null
+}
+
+# Why a folder cannot be upgraded from Solo to Team, or $null when it can.
+function Get-SoloDataProblem([string] $Folder, $Owner) {
+    try { $edition = Get-DataEdition $Folder }
+    catch { return $_.Exception.Message }
+    if ($edition -eq 'Team') {
+        return "The data in $Folder already belongs to Polygent Team. To use it again, start with an empty installation and enter this folder as the Server StoragePath."
+    }
+    if ($Owner -and $Owner.CustomDatabase) {
+        return "The Polygent Solo of '$($Owner.Name)' keeps its database outside $Folder (Database__ConnectionString), which this script cannot upgrade."
+    }
+    if ($edition -ne 'Solo') { return "There is no Polygent Solo data in $Folder. Use the folder that Solo has as its StoragePath; it holds $soloDatabaseName." }
+    return $null
+}
+
+# What the upgrade needs to know about the Solo data in a folder. Throws when the folder cannot be upgraded.
+function New-SoloUpgrade([string] $Path, $Person) {
+    $folder = [IO.Path]::GetFullPath($Path)
+    $user = Find-SoloOwner $folder $Person
+    $problem = Get-SoloDataProblem $folder $user
+    if ($problem) { throw $problem }
+    # A folder no account's Solo opens (a copy, for example) counts as the person's own, unless their Solo has other data.
+    if (-not $user -and $Person -and -not (Test-Path -LiteralPath (Join-Path $Person.DataFolder $soloDatabaseName))) { $user = $Person }
+    $transcripts = if ($user -and (Test-Path -LiteralPath $user.Transcripts -PathType Container)) { $user.Transcripts }
+    return [pscustomobject]@{ Folder = $folder; User = $user; Transcripts = $transcripts }
+}
+
+# Asks what to do with the person's Solo data, or for the folder of other Solo data. $null starts with an empty installation.
+function Read-SoloUpgrade($Person) {
+    if ($Person -and (Test-Path -LiteralPath (Join-Path $Person.DataFolder $soloDatabaseName))) {
+        $problem = Get-SoloDataProblem $Person.DataFolder $Person
+        if (-not $problem) {
+            Write-Host "Polygent Solo data of '$($Person.Name)' was found in $($Person.DataFolder)."
+            $choice = Read-Choice 'Choose' @(
+                'Upgrade this data to Team (it is backed up first; you close Solo, and it no longer starts at sign-in)',
+                'Start with an empty Team installation (Solo and its data stay as they are)')
+            if ($choice -like 'Upgrade*') { return New-SoloUpgrade $Person.DataFolder $Person }
+            return $null
+        }
+        Write-Warning $problem
+    }
+    else { Write-Host 'No Polygent Solo data was found.' }
+    while ($true) {
+        $answer = Read-Value 'Folder of existing Polygent Solo data to upgrade (Enter to start with an empty installation)'
+        if (-not $answer) { return $null }
+        try { return New-SoloUpgrade $answer.Trim().Trim('"') $Person }
+        catch { Write-Host "    $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+}
+
+# Holds Solo's lock files, so no Polygent opens the data until they are released. $null while one has it open.
+function Open-SoloDataHold([string] $Folder) {
+    $database = Join-Path $Folder $soloDatabaseName
+    $hold = @()
+    try {
+        foreach ($suffix in $soloLockSuffixes) { $hold += [IO.File]::Open("$database$suffix", 'OpenOrCreate', 'ReadWrite', 'None') }
+        # A Solo older than the lock files has only the database itself open.
+        [IO.File]::Open($database, 'Open', 'Read', 'None').Dispose()
+        return , $hold
+    }
+    catch {
+        $failure = $_.Exception.GetBaseException()
+        Close-SoloDataHold $hold
+        if (($failure.HResult -band 0xFFFF) -in 32, 33) { return $null }  # sharing or lock violation
+        throw
+    }
+}
+
+function Close-SoloDataHold($Hold) {
+    foreach ($file in @($Hold)) { if ($file) { $file.Dispose() } }
+}
+
+# -LimitSeconds: how long to wait for Solo to close; 0 waits until it does (the person at the window can press Ctrl+C).
+function Wait-SoloClosed([string] $Folder, [int] $LimitSeconds) {
+    $started = Get-Date
+    $nextReport = 0
+    while ($true) {
+        $hold = Open-SoloDataHold $Folder
+        if ($hold) {
+            Write-Note 'Polygent Solo is closed.'
+            return , $hold
+        }
+        $elapsed = [int] ((Get-Date) - $started).TotalSeconds
+        if ($LimitSeconds -and $elapsed -ge $LimitSeconds) {
+            throw "Polygent Solo still has $Folder open. Quit it from its tray icon (closing its window is not enough), then run this script again. Nothing was changed."
+        }
+        if ($elapsed -ge $nextReport) {
+            Write-Host '    Polygent Solo is open. Quit it to continue: right-click its tray icon and choose Quit. Closing its window is not enough.' -ForegroundColor Yellow
+            $nextReport += 30
+        }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# Removes the value the Solo setup added, and nothing else that happens to carry its name.
+function Stop-SoloAutoStart($User) {
+    if (-not $User) { return }
+    if (-not (Test-Path -LiteralPath $User.Hive)) {
+        Write-Warning "'$($User.Name)' is not signed in to Windows, so Polygent Solo still starts at that account's sign-in. Sign in as '$($User.Name)' and turn off Polygent under Settings -> Apps -> Startup."
+        return
+    }
+    $key = "$($User.Hive)\$soloRunKey"
+    $command = (Get-ItemProperty -LiteralPath $key -Name $soloRunValue -ErrorAction SilentlyContinue).$soloRunValue
+    if ("$command" -notlike '*--autostart*') { return }
+    Remove-ItemProperty -LiteralPath $key -Name $soloRunValue
+    Write-Note "Polygent Solo no longer starts when '$($User.Name)' signs in."
+}
+
+# The newest backup a Team server made of Solo data before it changed it, or $null.
+function Get-SoloBackup([string] $Folder) {
+    return Get-ChildItem -Path (Join-Path ([Management.Automation.WildcardPattern]::Escape($Folder)) $soloBackupPattern) -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '*.partial' } | Sort-Object -Property Name | Select-Object -Last 1 -ExpandProperty FullName
+}
+
+# A new data folder must not bring Solo data along unasked: the Server would upgrade it.
+function Get-EmptyInstallationProblem([string] $Folder) {
+    if ((Get-DataEdition $Folder) -ne 'Solo') { return $null }
+    return "$Folder holds Polygent Solo data. Choose another folder, or run this script again to upgrade that data to Team (choose to upgrade it, or pass -SoloDataFolder)."
+}
+
+function Show-SoloUpgrade($Solo, [string] $SettingsPath, [string] $ListenUrl, $Healthy) {
+    if ($null -eq $Healthy) {
+        Write-Note "Server: it is set up on the Solo data in $($Solo.Folder), and backs that data up when the 'Polygent' service first starts. The Server's log then names the backup."
+    }
+    elseif (-not $Healthy -and (Get-DataEdition $Solo.Folder) -ne 'Team') {
+        Write-Warning "The Solo data in $($Solo.Folder) was not upgraded and is unchanged; the reason is above. Windows starts the 'Polygent' service again by itself. To keep using Solo, stop and disable that service first."
+        return
+    }
+    else {
+        Write-Note "Server: the Solo data in $($Solo.Folder) now belongs to Team."
+        $backup = Get-SoloBackup $Solo.Folder
+        if ($backup) {
+            Write-Note "Backup of the Solo data: $backup"
+            Write-Note '        Keep it: it is the only way back to Solo, and Polygent never deletes it. how-to-go-back-to-solo.txt in it has the steps.'
+        }
+    }
+    Write-Note 'To finish the upgrade:'
+    Write-Note "  1. Set up sign-in: set the Login provider and Login:InitialAdminEmail (the administrator's email) in $SettingsPath, then restart the 'Polygent' service."
+    Write-Note "  2. Publish $ListenUrl through your HTTPS reverse proxy."
+    Write-Note "  3. Sign in first with the administrator's account. It takes over the Solo user's data; nobody else can sign in before it."
+    Write-Note "Sessions on the Server now run under the service's account, without the Git credentials and command-line sign-ins of the Solo user's Windows account."
+}
+
 # Reuses what this machine already knows: the public URL entered for a Server in this run, a URL an
 # installed worker already connects to, or the local Server's listen address.
 function Get-SuggestedServerUrl {
@@ -1300,6 +1586,10 @@ foreach ($name in 'SessionWorkerApiKey', 'DeployWorkerApiKey') {
 }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+# Resolved here because the elevated window starts in another folder and can run under another account.
+if ($SoloDataFolder) { $PSBoundParameters['SoloDataFolder'] = $SoloDataFolder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SoloDataFolder) }
+if (-not $SoloUserSid) { $PSBoundParameters['SoloUserSid'] = $SoloUserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
 
 # Relaunch elevated (UAC prompt) with the same arguments. The new window stays open after the script
 # ends so its output can be read.
@@ -1370,7 +1660,7 @@ $plan = @(foreach ($key in $keys | Where-Object { $_ -in $Components }) {
         Key = $key; Definition = $definition; Service = $state.Service; Action = $itemAction
         InstallDir = $state.InstallDir; DataDir = $dataDir; InstalledVersion = $state.Version
         ScriptInstalled = [bool] ($state.Installed -and (Test-Path (Join-Path $state.InstallDir $manifestName)))
-        RemoveData = $false; ServerId = $null
+        RemoveData = $false; ServerId = $null; Solo = $null
     }
 })
 if ($plan.Count -eq 0) { Write-Host 'Nothing to do.'; exit 0 }
@@ -1384,33 +1674,19 @@ foreach ($item in $removals) {
         Write-Warning "$($item.Definition.Label) StoragePath '$($item.DataDir)' is a drive root or system folder; it will not be deleted."
         continue
     }
+    $soloBackup = if ($item.Key -eq 'Server') { Get-SoloBackup $item.DataDir }
+    if ($soloBackup) { Write-Warning "The Server StoragePath also holds the backup of your Polygent Solo data, the only way back to Solo: $soloBackup" }
     $item.RemoveData = if ($PSBoundParameters.ContainsKey('RemoveData')) { [bool] $RemoveData }
         else { Read-YesNo "Also delete the $($item.Definition.Label) StoragePath $($item.DataDir) (database, working copies, logs)? This cannot be undone." $false }
 }
 
 $newInstalls = @($plan | Where-Object Action -eq 'Install')
+$newServer = $newInstalls | Where-Object Key -eq 'Server'
+if ($SoloDataFolder -and -not $newServer) { throw '-SoloDataFolder needs a new Server: it does not apply to a Server that is already installed, or to workers.' }
 if ($newInstalls.Count -gt 0) {
     if (-not $InstallRoot) { $InstallRoot = Read-Value 'Install folder for program files' (Join-Path $env:ProgramFiles 'Polygent') -Required }
     $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
-    $suggestedDataRoot = if ($DataRoot) { [IO.Path]::GetFullPath($DataRoot) } else { Get-SuggestedDataRoot }
-
-    foreach ($item in $newInstalls) {
-        $item.InstallDir = Join-Path $InstallRoot $item.Definition.Folder
-        $suggested = Join-Path $suggestedDataRoot $item.Definition.Folder
-        if (-not $DataRoot) {
-            $free = Get-FreeSpaceGb $suggested
-            $hint = if ($null -ne $free) { ", $free GB free" } else { '' }
-            $suggested = Read-Value "$($item.Definition.Label) StoragePath (database, logs, working copies$hint)" $suggested -Required
-        }
-        $item.DataDir = [IO.Path]::GetFullPath($suggested)
-
-        # Upgrades remove files of the previous package from the install folder, so data must live elsewhere.
-        $installPrefix = $item.InstallDir.TrimEnd('\') + '\'
-        if (($item.DataDir.TrimEnd('\') + '\').StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase) -or
-            $installPrefix.StartsWith($item.DataDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            throw "$($item.Definition.Label) StoragePath '$($item.DataDir)' must not overlap its install folder '$($item.InstallDir)'."
-        }
-    }
+    foreach ($item in $newInstalls) { $item.InstallDir = Join-Path $InstallRoot $item.Definition.Folder }
 }
 
 $newWorkers = @($newInstalls | Where-Object { $_.Key -ne 'Server' })
@@ -1465,6 +1741,44 @@ foreach ($key in 'SessionWorker', 'DeployWorker') {
     if ($key -eq 'SessionWorker' -and $serverConnectsWorker) { continue }
     $prompt = "$($item.Definition.Label) host API key (Hosts -> API Keys -> New API Key -> $(if ($key -eq 'DeployWorker') { 'Deploy Worker' } else { 'Session Worker' }))"
     Set-Variable -Name $variable -Value (Read-Secret $prompt)
+}
+
+# After every other question: a run that asked nothing so far, and got its data folder as a parameter, starts empty.
+if ($newServer) {
+    $soloPerson = Get-SoloUser $SoloUserSid
+    if ($SoloDataFolder) { $newServer.Solo = New-SoloUpgrade $SoloDataFolder $soloPerson }
+    elseif ($script:Prompted -or -not $DataRoot) { $newServer.Solo = Read-SoloUpgrade $soloPerson }
+}
+
+$suggestedDataRoot = if ($DataRoot) { [IO.Path]::GetFullPath($DataRoot) } elseif ($newInstalls.Count -gt 0) { Get-SuggestedDataRoot }
+foreach ($item in $newInstalls) {
+    if ($item.Solo) { $item.DataDir = $item.Solo.Folder }
+    while (-not $item.DataDir) {
+        $dataDir = Join-Path $suggestedDataRoot $item.Definition.Folder
+        if (-not $DataRoot) {
+            $free = Get-FreeSpaceGb $dataDir
+            $hint = if ($null -ne $free) { ", $free GB free" } else { '' }
+            $dataDir = Read-Value "$($item.Definition.Label) StoragePath (database, logs, working copies$hint)" $dataDir -Required
+        }
+        $dataDir = [IO.Path]::GetFullPath($dataDir)
+        $problem = if ($item.Key -eq 'Server') { Get-EmptyInstallationProblem $dataDir }
+        if (-not $problem) { $item.DataDir = $dataDir }
+        elseif ($DataRoot) { throw $problem }
+        else { Write-Host "    $problem" -ForegroundColor Yellow }
+    }
+
+    # A machine-wide variable wins over the folder written to the Server's settings.
+    $machineStoragePath = [Environment]::GetEnvironmentVariable('StoragePath', 'Machine')
+    if ($item.Key -eq 'Server' -and $machineStoragePath -and -not (Test-SamePath $machineStoragePath $item.DataDir) -and (Get-EmptyInstallationProblem $machineStoragePath)) {
+        throw "The machine-wide environment variable StoragePath points to Polygent Solo data in $machineStoragePath, and the Server would open that instead of $($item.DataDir). Make it a variable of the Solo user's account only, or upgrade that data with -SoloDataFolder."
+    }
+
+    # Upgrades remove files of the previous package from the install folder, so data must live elsewhere.
+    $installPrefix = $item.InstallDir.TrimEnd('\') + '\'
+    if (($item.DataDir.TrimEnd('\') + '\').StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+        $installPrefix.StartsWith($item.DataDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "$($item.Definition.Label) StoragePath '$($item.DataDir)' must not overlap its install folder '$($item.InstallDir)'."
+    }
 }
 
 # The Claude Code login is set per host in the UI; detect the admin's own login so Next steps can
@@ -1531,6 +1845,10 @@ foreach ($item in $plan) {
     }
     Write-Host ("  {0,-18} {1}" -f '', $item.InstallDir)
     if ($item.DataDir) { Write-Host ("  {0,-18} StoragePath: {1}" -f '', $item.DataDir) }
+    if ($item.Solo) {
+        Write-Host ("  {0,-18} Solo data: backed up, then upgraded to Team; waits until Solo is closed" -f '')
+        if ($item.Solo.User) { Write-Host ("  {0,-18} Solo of '{1}': no longer starts at sign-in" -f '', $item.Solo.User.Name) }
+    }
     if ($item.ServerId) { Write-Host ("  {0,-18} Agent:ServerId: {1} (was not set)" -f '', $item.ServerId) }
     # An upgrade changes the service's command line only; a service moved to its own account keeps it.
     $keptAccount = if ($item.Action -eq 'Upgrade') { (Get-InstalledService $item.Definition.ServiceName).StartName }
@@ -1572,8 +1890,13 @@ New-Item -ItemType Directory -Path $tempRoot | Out-Null
 $results = @()
 $installedPrerequisites = @()
 $databaseBackup = $null
+$soloHold = $null
 
 try {
+    if ($newServer.Solo) {
+        Write-Step 'Waiting for Polygent Solo to close'
+        $soloHold = Wait-SoloClosed $newServer.Solo.Folder $(if ($script:Prompted) { 0 } else { 300 })
+    }
     if ($toInstall) {
         Write-Step 'Installing prerequisites'
         $installedPrerequisites = @(Install-Prerequisites $tempRoot $missingPrerequisites)
@@ -1633,9 +1956,12 @@ try {
                 throw "Install folder '$($item.InstallDir)' is not empty and is not registered as the $($definition.Label) service. Choose another folder or empty it."
             }
             New-ProtectedDirectory $InstallRoot -AllowUsersRead
-            New-ProtectedDirectory (Split-Path -Parent $item.DataDir) -AllowUsersRead
             New-ProtectedDirectory $item.InstallDir
-            New-ProtectedDirectory $item.DataDir
+            # Solo data keeps its permissions, so its Windows account can go back to Solo.
+            if (-not $item.Solo) {
+                New-ProtectedDirectory (Split-Path -Parent $item.DataDir) -AllowUsersRead
+                New-ProtectedDirectory $item.DataDir
+            }
         }
 
         $installed = Install-PackageFiles $item $staging $releaseVersion -KeepAppSettings:$keepAppSettings
@@ -1654,6 +1980,8 @@ try {
         switch ($item.Key) {
             'Server' {
                 if (-not $isUpgrade) { Set-JsonValue $settings 'StoragePath' $item.DataDir }
+                # Solo keeps its transcripts in its user's profile; the service's own profile has none.
+                if ($item.Solo -and $item.Solo.Transcripts) { Set-JsonValue $settings 'Harness:DataDirectory' $item.Solo.Transcripts }
                 if ($PublicUrl) {
                     Set-JsonValue $settings 'ClientUrl' $PublicUrl
                     Set-JsonValue $settings 'Login:ClientUrl' $PublicUrl
@@ -1693,6 +2021,7 @@ try {
         if ($changed) { Write-JsonFile $productionPath $settings }
 
         if (-not $isUpgrade) {
+            if ($item.Solo) { Stop-SoloAutoStart $item.Solo.User }
             New-Service -Name $definition.ServiceName -BinaryPathName $installed.CommandLine -DisplayName $definition.DisplayName `
                 -Description $definition.DisplayName -StartupType Automatic | Out-Null
             Write-Note "Registered service '$($definition.ServiceName)' (LocalSystem, automatic start)."
@@ -1752,8 +2081,12 @@ try {
         $healthy = $null
         if (-not $NoStart) {
             try {
+                if ($item.Solo) {
+                    Close-SoloDataHold $soloHold
+                    $soloHold = $null
+                }
                 Start-Service -Name $definition.ServiceName
-                $healthy = Wait-ComponentHealthy $item.Key $definition $item.InstallDir $installed.WorkerExe
+                $healthy = Wait-ComponentHealthy $item.Key $definition $item.InstallDir $installed.WorkerExe -SoloUpgrade:([bool] $item.Solo)
             }
             catch {
                 Write-Warning "Service '$($definition.ServiceName)' failed to start: $($_.Exception.Message)"
@@ -1765,6 +2098,7 @@ try {
     }
 }
 finally {
+    Close-SoloDataHold $soloHold
     Remove-Item -Path $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
@@ -1784,8 +2118,11 @@ foreach ($result in $results | Where-Object { $_.Action -eq 'Install' }) {
     $settingsPath = Join-Path $item.InstallDir $productionSettingsName
     switch ($item.Key) {
         'Server' {
-            Write-Note "Server: set the Login provider and Database in $settingsPath, then restart the 'Polygent' service."
-            Write-Note "        Publish $(Get-ListenUrl $item.InstallDir) through your HTTPS reverse proxy. The first user to sign in becomes Admin."
+            if ($item.Solo) { Show-SoloUpgrade $item.Solo $settingsPath (Get-ListenUrl $item.InstallDir) $result.Healthy }
+            else {
+                Write-Note "Server: set the Login provider, Login:InitialAdminEmail, and Database in $settingsPath, then restart the 'Polygent' service."
+                Write-Note "        Publish $(Get-ListenUrl $item.InstallDir) through your HTTPS reverse proxy. The Login:InitialAdminEmail account signs in first and becomes Admin."
+            }
         }
         'SessionWorker' {
             if ($SessionWorkerConnectionMode -eq 'ServerConnects') {
@@ -1816,16 +2153,9 @@ foreach ($result in $results | Where-Object { $_.Action -eq 'Install' }) {
         }
     }
 }
-# The Server runs no sessions itself unless LocalHost:Enabled is true, which gives every session the Server's
-# account and keys. Say so after each install or upgrade.
+# Say where sessions run, and the risk of the built-in host, after each install or upgrade.
 foreach ($result in $results | Where-Object { $_.Action -ne 'Uninstall' -and $_.Item.Key -eq 'Server' }) {
-    if ("$(Get-JsonValue (Read-AppSettings $result.Item.InstallDir) 'LocalHost:Enabled')" -eq 'true') {
-        Write-Warning "Server: LocalHost:Enabled is true, so sessions run under the Server's own account and can read its keys and database. Remove it from $(Join-Path $result.Item.InstallDir $productionSettingsName) on a server several people use."
-    }
-    else {
-        Write-Note 'Server: sessions run only on Session Workers; until one is connected, starting a session fails. Install a Session Worker on another machine,'
-        Write-Note "        or on this one under its own low-privilege service account (not LocalSystem), so it cannot read the Server's data folder."
-    }
+    Show-ServerSessionHost $result.Item.InstallDir ($result.Action -eq 'Install')
 }
 if ($results | Where-Object { $_.Action -eq 'Upgrade' -and $_.Item.Key -eq 'Server' }) {
     Write-Note 'Workers: those installed with the worker launcher switch to the new version by themselves within minutes. Run this script once on any worker host the Hosts page still flags.'
